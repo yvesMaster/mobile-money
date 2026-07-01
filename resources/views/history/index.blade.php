@@ -1,86 +1,73 @@
 @extends('layouts.app')
 
-@section('title', 'Historique des transactions')
+@section('title', 'Historique')
 
 @section('content')
-
-<script>
-if (!getPhone()) {
-    window.location.href = '/login';
-}
-</script>
-
 <div class="card">
-    <div class="card-header">
-        <h2>Historique complet</h2>
-        <div>
-            <label>Filtrer : </label>
-            <select id="filter" onchange="loadHistory()">
-                <option value="all">Toutes</option>
-                <option value="debit">Envois</option>
-                <option value="credit">Réceptions</option>
-            </select>
-        </div>
-    </div>
-    <div id="history-list">
-        <div class="loading">Chargement...</div>
-    </div>
-</div>
+    <h2>Historique des transactions</h2>
 
-@push('scripts')
-<script>
-async function loadHistory() {
-    const phone = getPhone();
-    const filter = document.getElementById('filter').value;
-    
-    if (!phone) {
-        window.location.href = '/login';
-        return;
-    }
-    
-    try {
-        const response = await fetch(`/api/history/${phone}`);
-        let transactions = await response.json();
-        
-        if (filter !== 'all') {
-            transactions = transactions.filter(t => 
-                (filter === 'debit' && t.type === 'Envoi') ||
-                (filter === 'credit' && t.type === 'Réception')
-            );
-        }
-        
-        if (response.ok && transactions.length > 0) {
-            let html = '<ul class="transaction-list">';
-            transactions.forEach(t => {
-                const typeClass = t.type === 'Envoi' ? 'transaction-debit' : 'transaction-credit';
-                const sign = t.type === 'Envoi' ? '-' : '+';
-                html += `
-                    <li class="transaction-item">
-                        <div>
-                            <strong>${t.type}</strong><br>
-                            <small>${t.counterparty}</small>
-                        </div>
-                        <div class="transaction-amount ${typeClass}">${sign} ${t.amount} FCFA</div>
-                        <div class="transaction-date">${t.date}</div>
-                        <div>
-                            <span class="badge ${t.status === 'completed' ? 'badge-success' : 'badge-warning'}">
-                                ${t.status === 'completed' ? '✓ Réussi' : 'En cours'}
+    @php
+        $user = \App\Models\User::find($_SESSION['user_id']);
+        $transactions = \App\Models\Transaction::where('sender_wallet_id', $user->wallet->id)
+            ->orWhere('receiver_wallet_id', $user->wallet->id)
+            ->with(['senderWallet.user', 'receiverWallet.user'])
+            ->orderBy('created_at', 'desc')
+            ->get();
+    @endphp
+
+    @if($transactions->isEmpty())
+        <p>Aucune transaction pour le moment.</p>
+    @else
+        <table style="width:100%; border-collapse: collapse;">
+            <thead>
+                <tr style="background: #f0f2f5;">
+                    <th style="padding: 10px; text-align: left;">Type</th>
+                    <th style="padding: 10px; text-align: left;">Montant</th>
+                    <th style="padding: 10px; text-align: left;">Destinataire/Expéditeur</th>
+                    <th style="padding: 10px; text-align: left;">Date</th>
+                    <th style="padding: 10px; text-align: left;">Statut</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($transactions as $transaction)
+                    @php
+                        $symbol = $transaction->currency === 'USD' ? '$' : 'FC';
+                        $isSent = $transaction->sender_wallet_id == $user->wallet->id;
+                    @endphp
+                    <tr style="border-bottom: 1px solid #eee;">
+                        <td style="padding: 10px;">
+                            @if($transaction->type == 'recharge')
+                                 Recharge
+                            @elseif($isSent)
+                                 Envoi
+                            @else
+                                 Réception
+                            @endif
+                        </td>
+                        <td style="padding: 10px;">
+                            {{ number_format($transaction->amount, $transaction->currency === 'USD' ? 2 : 0, ',', ' ') }} {{ $symbol }}
+                        </td>
+                        <td style="padding: 10px;">
+                            @if($transaction->type == 'recharge')
+                                Admin
+                            @elseif($isSent)
+                                {{ $transaction->receiverWallet->user->name ?? 'Inconnu' }}
+                            @else
+                                {{ $transaction->senderWallet->user->name ?? 'Inconnu' }}
+                            @endif
+                        </td>
+                        <td style="padding: 10px;">
+                            {{ $transaction->created_at->format('d/m/Y à H:i') }}
+                        </td>
+                        <td style="padding: 10px;">
+                            <span style="color: {{ $transaction->status == 'completed' ? 'green' : 'orange' }};">
+                                {{ $transaction->status == 'completed' ? ' Réussi' : ' En attente' }}
                             </span>
-                        </div>
-                    </li>
-                `;
-            });
-            html += '</ul>';
-            document.getElementById('history-list').innerHTML = html;
-        } else {
-            document.getElementById('history-list').innerHTML = '<div class="alert alert-info">Aucune transaction trouvée</div>';
-        }
-    } catch (error) {
-        document.getElementById('history-list').innerHTML = '<div class="alert alert-error">Erreur de chargement</div>';
-    }
-}
-
-loadHistory();
-</script>
-@endpush
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    @endif
+</div>
 @endsection

@@ -9,15 +9,19 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('wallets', function (Blueprint $table) {
-            $table->dropColumn(['balance_cdf', 'balance_usd']);
+            if (!Schema::hasColumn('wallets', 'balance_cdf')) {
+                $table->decimal('balance_cdf', 15, 2)->default(0)->after('user_id');
+            }
+            if (!Schema::hasColumn('wallets', 'balance_usd')) {
+                $table->decimal('balance_usd', 15, 2)->default(0)->after('balance_cdf');
+            }
         });
     }
 
     public function down(): void
     {
         Schema::table('wallets', function (Blueprint $table) {
-            $table->bigInteger('balance_cdf')->default(0);
-            $table->bigInteger('balance_usd')->default(0);
+            $table->dropColumn(['balance_cdf', 'balance_usd']);
         });
     }
 };

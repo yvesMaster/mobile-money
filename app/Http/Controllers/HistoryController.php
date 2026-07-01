@@ -8,6 +8,9 @@ class HistoryController extends Controller
 {
     public function index()
     {
+        if (!isset($_SESSION['user_id'])) {
+            return redirect('/login');
+        }
         return view('history.index');
     }
 }

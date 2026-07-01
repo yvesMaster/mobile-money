@@ -9,14 +9,16 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('transactions', function (Blueprint $table) {
-            $table->string('currency')->default('CDF')->after('amount');
+            if (!Schema::hasColumn('transactions', 'uuid')) {
+                $table->uuid('uuid')->nullable()->after('id');
+            }
         });
     }
 
     public function down(): void
     {
         Schema::table('transactions', function (Blueprint $table) {
-            $table->dropColumn('currency');
+            $table->dropColumn('uuid');
         });
     }
 };

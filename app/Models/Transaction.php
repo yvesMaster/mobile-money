@@ -2,39 +2,28 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Transaction extends Model
 {
-    use HasFactory;
-
     protected $fillable = [
-        'uuid',
-        'from_wallet_id',
-        'to_wallet_id',
+        'sender_wallet_id',
+        'receiver_wallet_id',
         'amount',
-        'currency',  
+        'currency',
         'status',
         'type',
         'reference',
-        'description',
-        'meta',
+        'description'
     ];
 
-    protected $casts = [
-        'meta' => 'array',
-        'amount' => 'integer',
-        'currency' => 'string', 
-    ];
-
-    public function fromWallet()
+    public function senderWallet()
     {
-        return $this->belongsTo(Wallet::class, 'from_wallet_id');
+        return $this->belongsTo(Wallet::class, 'sender_wallet_id');
     }
 
-    public function toWallet()
+    public function receiverWallet()
     {
-        return $this->belongsTo(Wallet::class, 'to_wallet_id');
+        return $this->belongsTo(Wallet::class, 'receiver_wallet_id');
     }
 }
